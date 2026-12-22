@@ -45,15 +45,15 @@
     <div class="panel">
       <label class="pick">Model
         <select id="model">
-          <option value="all">Everything (4,585 names)</option>
-          <option value="local">Fast ({{ classes }} objects)</option>
+          <option value="local">Common objects ({{ classes }})</option>
+          <option value="all">Everything (more mistakes)</option>
           <option value="roboflow">Hand gestures (Roboflow)</option>
         </select>
       </label>
       <button id="cam">Start webcam</button>
       <label class="file">Upload image<input type="file" id="file" accept="image/*"></label>
-      <label class="range">Minimum confidence: <b id="confText">30%</b>
-        <input type="range" id="conf" min="5" max="95" value="30">
+      <label class="range">Minimum confidence: <b id="confText">50%</b>
+        <input type="range" id="conf" min="5" max="95" value="50">
       </label>
       <h2>Detected objects</h2>
       <ul id="list"><li>None yet</li></ul>
@@ -82,14 +82,52 @@ function toJpeg(source, w, h) {
   return new Promise(done => grab.toBlob(done, 'image/jpeg', 0.85));
 }
 
+function overlap(a, b) {
+  const w = Math.min(a[2], b[2]) - Math.max(a[0], b[0]);
+  const h = Math.min(a[3], b[3]) - Math.max(a[1], b[1]);
+  if (w <= 0 || h <= 0) return 0;
+  const area = r => (r[2] - r[0]) * (r[3] - r[1]);
+  return w * h / (area(a) + area(b) - w * h);
+}
+
+// Several names for the same spot: keep only the most confident one.
+function oneNamePerObject(found) {
+  const kept = [];
+  for (const d of [...found].sort((a, b) => b.confidence - a.confidence))
+    if (!kept.some(k => overlap(k.box, d.box) > 0.6)) kept.push(d);
+  return kept;
+}
+
+// Webcam only: show an object once it is seen in 2 frames, drop it after 2 frames without it.
+let tracks = [];
+function steady(found, minimum) {
+  const free = [...found];
+  for (const t of tracks) {
+    const i = free.findIndex(d => d.label === t.label && overlap(d.box, t.box) > 0.3);
+    if (i < 0) { t.missed++; continue; }
+    const d = free.splice(i, 1)[0];
+    t.seen++;
+    t.missed = 0;
+    t.confidence = d.confidence;
+    t.box = t.box.map((v, k) => v * 0.4 + d.box[k] * 0.6);
+  }
+  tracks = tracks.filter(t => t.missed < 2).concat(free.filter(d => d.confidence >= minimum).map(d => ({ ...d, seen: 1, missed: 0 })));
+  return tracks.filter(t => t.seen >= 2);
+}
+
 async function detect(source, w, h, id) {
+  // On webcam, also ask for weaker guesses: steady() uses them to hold on to objects already shown.
+  const live = source === video, minimum = $('conf').value / 100;
+  const wanted = live ? Math.max(0.1, minimum * 0.6) : minimum;
   const form = new FormData();
   form.append('image', await toJpeg(source, w, h), 'frame.jpg');
-  form.append('conf', $('conf').value / 100);
+  form.append('conf', wanted);
   form.append('model', $('model').value);
   const res = await fetch('/detect', { method: 'POST', body: form });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Detection failed');
+  data.detections = oneNamePerObject(data.detections);
+  if (live) data.detections = steady(data.detections, minimum);
   if (id === job) show(data);
   return data;
 }
@@ -138,6 +176,7 @@ function stopCamera() {
 
 async function startCamera() {
   stopCamera();
+  tracks = [];
   uploaded = null;
   const id = job;
   setStatus('Starting webcam...');
@@ -188,7 +227,7 @@ $('file').onchange = async e => {
   runUpload();
 };
 $('conf').oninput = () => { $('confText').textContent = $('conf').value + '%'; };
-$('conf').onchange = $('model').onchange = () => { if (uploaded) runUpload(); };
+$('conf').onchange = $('model').onchange = () => { tracks = []; if (uploaded) runUpload(); };
 </script>
 </body>
 </html>
