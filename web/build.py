@@ -28,9 +28,9 @@ replace(
 replace("<script>\n", f'<script src="{ort_url}"></script>\n<script src="detector.js"></script>\n<script>\n')
 # Swap the request to the Flask server for detection in the browser.
 start = page.index("  const form = new FormData();")
-end = page.index("  if (id === job) show(data);")
+end = page.index("  data.detections = oneNamePerObject")
 page = page[:start] + """  await toJpeg(source, w, h);
-  const data = await detectInBrowser($('model').value, grab, $('conf').value / 100,
+  const data = await detectInBrowser($('model').value, grab, wanted,
     progress => { if (id === job) setStatus('Downloading model: ' + progress); });
 """ + page[end:]
 (out / "index.html").write_text(page, encoding="utf-8")
