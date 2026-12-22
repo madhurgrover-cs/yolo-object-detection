@@ -2,8 +2,8 @@
 
 Three models are available in the app:
   all       YOLOE, which knows 4,585 object names (loaded the first time it is used)
-  local     YOLO11, faster, 80 everyday COCO classes (or your own best.pt)
-  roboflow  YOLO26 hand gesture model trained on Roboflow, called through its cloud API
+  local     YOLO26, more reliable, 80 everyday COCO classes (or your own best.pt)
+  roboflow  hand gesture model trained on Roboflow, called through its cloud API
 """
 import base64
 import os
@@ -22,7 +22,7 @@ from ultralytics import YOLO
 
 BASE = Path(__file__).parent
 CUSTOM_WEIGHTS = BASE / "best.pt"  # your own trained model, if you add one
-WEIGHTS = CUSTOM_WEIGHTS if CUSTOM_WEIGHTS.exists() else BASE / "yolo11n.pt"
+WEIGHTS = CUSTOM_WEIGHTS if CUSTOM_WEIGHTS.exists() else BASE / "yolo26s.pt"
 
 load_dotenv(BASE / ".env")
 ROBOFLOW_KEY = os.getenv("ROBOFLOW_API_KEY", "").strip()
@@ -47,7 +47,7 @@ def detect_on_computer(name, image, conf):
         if name not in models:
             models[name] = YOLO(str(ALL_WEIGHTS))  # downloads the weights on first use
         model = models[name]
-        result = model.predict(image, conf=conf, verbose=False)[0]
+        result = model.predict(image, conf=conf, imgsz=480, verbose=False)[0]
     return [
         {
             "label": model.names[int(box.cls)],

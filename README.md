@@ -14,6 +14,7 @@ A web app that detects objects live from a webcam or in an uploaded image. It ha
 - Image upload
 - Switch between the three models
 - Adjustable confidence threshold
+- Keeps webcam labels steady by ignoring one-frame guesses
 - Count of each detected object
 
 ## Run it
@@ -43,9 +44,9 @@ Restart the app and choose **Hand gestures** in the model list. Never upload `.e
 
 ## Models
 
-| | Everything | Fast | Hand gestures |
+| | Everything | Common objects | Hand gestures |
 |---|---|---|---|
-| Architecture | YOLOE-11 small | YOLO11 nano | YOLO26 small |
+| Architecture | YOLOE-11 small | YOLO26 small | YOLO26 small |
 | Trained by | Ultralytics | Ultralytics, on COCO | This project, on Roboflow |
 | Classes | 4,585 names | 80 | 4 (face, paper, peace-sign, rock) |
 | Runs on | Your computer | Your computer | Roboflow cloud API |
@@ -78,7 +79,7 @@ The dataset's test split contains only `rock` examples, so these scores do not m
 
 ## Online version
 
-The live app is on GitHub Pages. It uses the same page, but YOLO runs inside the visitor's browser with ONNX Runtime Web, so no server is needed and images stay on the device. It has the Everything and Fast models. Every push to `main` rebuilds it through `.github/workflows/deploy.yml`.
+The live app is on GitHub Pages. It uses the same page, but YOLO runs inside the visitor's browser with ONNX Runtime Web, so no server is needed and images stay on the device. It has the Common objects and Everything models. Every push to `main` rebuilds it through `.github/workflows/deploy.yml`.
 
 ## Files
 
