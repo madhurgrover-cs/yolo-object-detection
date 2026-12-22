@@ -1,12 +1,16 @@
 # Real-Time Object Detection Using YOLO
 
-A web app that detects objects live from a webcam or in an uploaded image. It has three YOLO models: one that knows 4,585 object names, a fast one for 80 everyday objects, and a hand gesture model trained on Roboflow.
+A web app that detects objects live from a webcam or in an uploaded image. It has three YOLO models: a reliable one for 80 everyday objects (the default), one that knows 4,585 object names, and a hand gesture model trained on Roboflow.
 
-**Live app:** https://madhurgrover-cs.github.io/yolo-object-detection/
+## Links
 
-**Roboflow project:** https://universe.roboflow.com/madhurrs-workspace/rockpaperscissors-szdkh-ipbu8
+| | |
+|---|---|
+| **Live app** | https://madhurgrover-cs.github.io/yolo-object-detection/ |
+| **Roboflow project** | https://universe.roboflow.com/madhurrs-workspace/rockpaperscissors-szdkh-ipbu8 |
+| **GitHub repository** | https://github.com/madhurgrover-cs/yolo-object-detection |
 
-![App detecting people and a bus](docs/demo.jpg)
+![App detecting four people and a bus](docs/demo.jpg)
 
 ## Features
 
