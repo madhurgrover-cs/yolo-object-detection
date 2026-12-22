@@ -2,6 +2,8 @@
 
 A web app that detects objects live from a webcam or in an uploaded image. It has three YOLO models: one that knows 4,585 object names, a fast one for 80 everyday objects, and a hand gesture model trained on Roboflow.
 
+**Live app:** https://madhurgrover-cs.github.io/yolo-object-detection/
+
 **Roboflow project:** https://universe.roboflow.com/madhurrs-workspace/rockpaperscissors-szdkh-ipbu8
 
 ![App detecting people and a bus](docs/demo.jpg)
@@ -74,6 +76,10 @@ The dataset's test split contains only `rock` examples, so these scores do not m
 3. The server returns the boxes as JSON and the browser draws them.
 4. The next frame is sent as soon as the previous result arrives.
 
+## Online version
+
+The live app is on GitHub Pages. It uses the same page, but YOLO runs inside the visitor's browser with ONNX Runtime Web, so no server is needed and images stay on the device. It has the Everything and Fast models. Every push to `main` rebuilds it through `.github/workflows/deploy.yml`.
+
 ## Files
 
 | File | Purpose |
@@ -81,6 +87,7 @@ The dataset's test split contains only `rock` examples, so these scores do not m
 | `app.py` | Flask server and detection |
 | `templates/index.html` | Frontend |
 | `run.bat` | One-click setup and start on Windows |
+| `web/` | Builds the online version |
 | `train.py` | Optional training script |
 
 ## Credits
