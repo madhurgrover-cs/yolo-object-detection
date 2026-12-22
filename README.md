@@ -4,7 +4,7 @@ A web app that detects objects live from a webcam or in an uploaded image. It ru
 
 **Roboflow project:** https://universe.roboflow.com/madhurrs-workspace/rockpaperscissors-szdkh-ipbu8
 
-![App detecting people and a bus](docs/demo.png)
+![App detecting people and a bus](docs/demo.jpg)
 
 ## Features
 
