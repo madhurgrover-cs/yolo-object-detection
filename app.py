@@ -1,13 +1,16 @@
 """Real-time object detection: Flask backend that runs YOLO on images sent by the browser.
 
-Two models are available in the app:
-  local     YOLO11 on this computer (80 everyday COCO classes, or your own best.pt)
+Three models are available in the app:
+  all       YOLOE, which knows 4,585 object names (loaded the first time it is used)
+  local     YOLO11, faster, 80 everyday COCO classes (or your own best.pt)
   roboflow  YOLO26 hand gesture model trained on Roboflow, called through its cloud API
 """
 import base64
 import os
+import sys
 import threading
 import time
+import webbrowser
 from pathlib import Path
 
 import cv2
@@ -27,18 +30,23 @@ ROBOFLOW_MODEL = os.getenv(
     "ROBOFLOW_MODEL_ID", "madhurrs-workspace/rockpaperscissors-szdkh-ipbu8-1-yolo26s-t1"
 ).strip()
 
+ALL_WEIGHTS = BASE / "yoloe-11s-seg-pf.pt"  # "pf" = prompt-free: has its vocabulary built in
+
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
-model = YOLO(str(WEIGHTS))
-model_lock = threading.Lock()  # the model handles one image at a time
+models = {"local": YOLO(str(WEIGHTS))}
+model_lock = threading.Lock()  # the models handle one image at a time
 
 
 class RoboflowError(Exception):
     """A problem with the Roboflow API, with a message that is safe to show the user."""
 
 
-def detect_local(image, conf):
+def detect_on_computer(name, image, conf):
     with model_lock:
+        if name not in models:
+            models[name] = YOLO(str(ALL_WEIGHTS))  # downloads the weights on first use
+        model = models[name]
         result = model.predict(image, conf=conf, verbose=False)[0]
     return [
         {
@@ -89,7 +97,7 @@ def detect_roboflow(image_bytes, conf):
 
 @app.get("/")
 def index():
-    return render_template("index.html", weights=WEIGHTS.name, classes=len(model.names))
+    return render_template("index.html", classes=len(models["local"].names))
 
 
 @app.post("/detect")
@@ -109,10 +117,13 @@ def detect():
 
     start = time.perf_counter()
     try:
-        if request.form.get("model") == "roboflow":
+        choice = request.form.get("model", "local")
+        if choice == "roboflow":
             detections = detect_roboflow(data, conf)
+        elif choice in ("all", "local"):
+            detections = detect_on_computer(choice, image, conf)
         else:
-            detections = detect_local(image, conf)
+            return jsonify(error="Unknown model"), 400
     except RoboflowError as err:
         return jsonify(error=str(err)), 502
     elapsed_ms = (time.perf_counter() - start) * 1000
@@ -122,4 +133,6 @@ def detect():
 
 
 if __name__ == "__main__":
+    if "--open" in sys.argv:
+        threading.Timer(1.5, webbrowser.open, ["http://127.0.0.1:5000"]).start()
     app.run(host="127.0.0.1", port=5000, threaded=True)

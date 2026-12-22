@@ -1,6 +1,6 @@
 # Real-Time Object Detection Using YOLO
 
-A web app that detects objects live from a webcam or in an uploaded image. It runs two YOLO models: a general one for everyday objects, and a hand gesture model trained on Roboflow.
+A web app that detects objects live from a webcam or in an uploaded image. It has three YOLO models: one that knows 4,585 object names, a fast one for 80 everyday objects, and a hand gesture model trained on Roboflow.
 
 **Roboflow project:** https://universe.roboflow.com/madhurrs-workspace/rockpaperscissors-szdkh-ipbu8
 
@@ -10,7 +10,7 @@ A web app that detects objects live from a webcam or in an uploaded image. It ru
 
 - Live webcam detection with boxes, labels, confidence scores and FPS
 - Image upload
-- Switch between the two models
+- Switch between the three models
 - Adjustable confidence threshold
 - Count of each detected object
 
@@ -18,12 +18,16 @@ A web app that detects objects live from a webcam or in an uploaded image. It ru
 
 Needs Python 3.10 or newer.
 
+**Windows:** double-click `run.bat`. The first run installs everything, which can take several minutes. After that it starts quickly.
+
+**Any system:**
+
 ```bash
 pip install -r requirements.txt
 python app.py
 ```
 
-Open http://127.0.0.1:5000 and click **Start webcam**. The YOLO11 weights download automatically on the first run.
+Open http://127.0.0.1:5000 and click **Start webcam**. Model weights download automatically the first time each model is used.
 
 ### Turn on the hand gesture model
 
@@ -37,12 +41,14 @@ Restart the app and choose **Hand gestures** in the model list. Never upload `.e
 
 ## Models
 
-| | Everyday objects | Hand gestures |
-|---|---|---|
-| Architecture | YOLO11 nano | YOLO26 small |
-| Trained by | Ultralytics, on COCO | This project, on Roboflow |
-| Classes | 80 (person, car, bottle, ...) | 4 (face, paper, peace-sign, rock) |
-| Runs on | Your computer | Roboflow cloud API |
+| | Everything | Fast | Hand gestures |
+|---|---|---|---|
+| Architecture | YOLOE-11 small | YOLO11 nano | YOLO26 small |
+| Trained by | Ultralytics | Ultralytics, on COCO | This project, on Roboflow |
+| Classes | 4,585 names | 80 | 4 (face, paper, peace-sign, rock) |
+| Runs on | Your computer | Your computer | Roboflow cloud API |
+
+The Everything model recognises far more objects, but it is slower and its rarer names are sometimes wrong. Raise the confidence slider to hide weak guesses.
 
 ### Training the hand gesture model
 
@@ -65,9 +71,10 @@ Restart the app and choose **Hand gestures** in the model list. Never upload `.e
 |---|---|
 | `app.py` | Flask server and detection |
 | `templates/index.html` | Frontend |
+| `run.bat` | One-click setup and start on Windows |
 | `train.py` | Optional training script |
 
 ## Credits
 
-- [Ultralytics YOLO](https://github.com/ultralytics/ultralytics) (AGPL-3.0)
+- [Ultralytics YOLO and YOLOE](https://github.com/ultralytics/ultralytics) (AGPL-3.0)
 - Dataset: [rockpaperscissors by Brian Test](https://universe.roboflow.com/brian-test/rockpaperscissors-szdkh) (CC BY 4.0), copied into this project's Roboflow workspace
