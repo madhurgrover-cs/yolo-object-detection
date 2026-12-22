@@ -45,14 +45,15 @@
     <div class="panel">
       <label class="pick">Model
         <select id="model">
-          <option value="local">Everyday objects ({{ classes }} classes)</option>
+          <option value="all">Everything (4,585 names)</option>
+          <option value="local">Fast ({{ classes }} objects)</option>
           <option value="roboflow">Hand gestures (Roboflow)</option>
         </select>
       </label>
       <button id="cam">Start webcam</button>
       <label class="file">Upload image<input type="file" id="file" accept="image/*"></label>
-      <label class="range">Minimum confidence: <b id="confText">40%</b>
-        <input type="range" id="conf" min="5" max="95" value="40">
+      <label class="range">Minimum confidence: <b id="confText">30%</b>
+        <input type="range" id="conf" min="5" max="95" value="30">
       </label>
       <h2>Detected objects</h2>
       <ul id="list"><li>None yet</li></ul>
@@ -111,9 +112,11 @@ function show(data) {
     const top = Math.max(0, y1 - size * 1.4);
     ctx.strokeStyle = ctx.fillStyle = color;
     ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
-    ctx.fillRect(x1, top, ctx.measureText(text).width + size * 0.6, size * 1.4);
+    const textWidth = ctx.measureText(text).width + size * 0.6;
+    const left = Math.max(0, Math.min(x1, data.width - textWidth));  // keep labels inside the picture
+    ctx.fillRect(left, top, textWidth, size * 1.4);
     ctx.fillStyle = '#111';
-    ctx.fillText(text, x1 + size * 0.3, top + size * 0.2);
+    ctx.fillText(text, left + size * 0.3, top + size * 0.2);
     counts[d.label] = (counts[d.label] || 0) + 1;
   }
   const rows = Object.entries(counts).sort((a, b) => b[1] - a[1]);
@@ -161,7 +164,7 @@ async function startCamera() {
 
 async function runUpload() {
   const id = ++job;
-  setStatus('Detecting...');
+  setStatus('Detecting... the first run can take a minute');
   try {
     const data = await detect(uploaded, uploaded.naturalWidth, uploaded.naturalHeight, id);
     if (id === job) setStatus(`Model ${data.ms} ms`);
