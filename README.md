@@ -56,6 +56,15 @@ The Everything model recognises far more objects, but it is slower and its rarer
 - Input size 640 x 640
 - Trained on Roboflow
 
+| Test set result | Score |
+|---|---|
+| mAP@50 | 86.8% |
+| Precision | 86.4% |
+| Recall | 89.4% |
+| F1 | 87.9% |
+
+The dataset's test split contains only `rock` examples, so these scores do not measure the other three classes. During training, mAP@50 on the validation split, which was also used to monitor training, reached 99.7%.
+
 `train.py` does the same kind of training outside Roboflow, using a dataset exported in YOLO11 format. Put the resulting `best.pt` next to `app.py` to use it as the local model.
 
 ## How it works
