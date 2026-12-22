@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Real-Time Object Detection</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; background: #f4f5f2; color: #1c231f; }
+  main { max-width: 1080px; margin: 0 auto; padding: 28px 20px; }
+  h1 { margin: 0; font-size: 28px; line-height: 1.2; }
+  .sub { margin: 6px 0 20px; color: #57625b; }
+  .layout { display: grid; grid-template-columns: 1fr 280px; gap: 20px; align-items: start; }
+  .stage { background: #1c231f; border-radius: 10px; overflow: hidden; min-height: 300px; display: grid; place-items: center; }
+  canvas { display: block; max-width: 100%; max-height: 72vh; }
+  .hint { color: #c9d1cb; padding: 24px; text-align: center; }
+  .panel { background: #fff; border: 1px solid #dce0da; border-radius: 10px; padding: 18px; }
+  button, .file { display: block; width: 100%; padding: 11px; margin-bottom: 10px; border-radius: 8px; font: inherit; font-weight: 600; text-align: center; cursor: pointer; border: 1px solid #17603f; }
+  button { background: #17603f; color: #fff; }
+  .file { background: #fff; color: #17603f; }
+  .file input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  button:focus-visible, .file:focus-within { outline: 3px solid #e0a100; outline-offset: 2px; }
+  .pick { display: block; font-size: 14px; margin-bottom: 14px; }
+  select { width: 100%; margin-top: 4px; padding: 10px; font: inherit; border: 1px solid #b9c1b8; border-radius: 8px; background: #fff; color: inherit; }
+  label.range { display: block; margin: 14px 0; font-size: 14px; }
+  input[type=range] { width: 100%; accent-color: #17603f; }
+  h2 { font-size: 16px; margin: 18px 0 6px; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid #ecefea; }
+  #status { font-size: 14px; color: #57625b; margin: 12px 0 0; }
+  #status.error { color: #a52a1d; }
+  [hidden] { display: none !important; }
+  @media (max-width: 760px) { .layout { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Real-Time Object Detection</h1>
+  <p class="sub">YOLO detection from your webcam or an image</p>
+  <div class="layout">
+    <div class="stage">
+      <p class="hint" id="hint">Start the webcam or upload an image to detect objects.</p>
+      <canvas id="view" hidden></canvas>
+    </div>
+    <div class="panel">
+      <label class="pick">Model
+        <select id="model">
+          <option value="local">Everyday objects ({{ classes }} classes)</option>
+          <option value="roboflow">Hand gestures (Roboflow)</option>
+        </select>
+      </label>
+      <button id="cam">Start webcam</button>
+      <label class="file">Upload image<input type="file" id="file" accept="image/*"></label>
+      <label class="range">Minimum confidence: <b id="confText">40%</b>
+        <input type="range" id="conf" min="5" max="95" value="40">
+      </label>
+      <h2>Detected objects</h2>
+      <ul id="list"><li>None yet</li></ul>
+      <p id="status" role="status"></p>
+    </div>
+  </div>
+</main>
+<video id="video" playsinline muted hidden></video>
+<script>
+const $ = id => document.getElementById(id);
+const view = $('view'), ctx = view.getContext('2d'), video = $('video');
+const grab = document.createElement('canvas');
+let stream = null, uploaded = null, job = 0;
+
+function setStatus(text, isError) {
+  $('status').textContent = text;
+  $('status').className = isError ? 'error' : '';
+}
+
+// Draw the source on the hidden canvas, shrinking large images, and return it as a JPEG.
+function toJpeg(source, w, h) {
+  const scale = Math.min(1, 1280 / Math.max(w, h));
+  grab.width = Math.round(w * scale);
+  grab.height = Math.round(h * scale);
+  grab.getContext('2d').drawImage(source, 0, 0, grab.width, grab.height);
+  return new Promise(done => grab.toBlob(done, 'image/jpeg', 0.85));
+}
+
+async function detect(source, w, h, id) {
+  const form = new FormData();
+  form.append('image', await toJpeg(source, w, h), 'frame.jpg');
+  form.append('conf', $('conf').value / 100);
+  form.append('model', $('model').value);
+  const res = await fetch('/detect', { method: 'POST', body: form });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Detection failed');
+  if (id === job) show(data);
+  return data;
+}
+
+function show(data) {
+  $('hint').hidden = true;
+  view.hidden = false;
+  view.width = data.width;
+  view.height = data.height;
+  ctx.drawImage(grab, 0, 0);
+  const size = Math.max(14, Math.round(data.width / 45));
+  ctx.font = `600 ${size}px system-ui, sans-serif`;
+  ctx.lineWidth = Math.max(2, size / 6);
+  ctx.textBaseline = 'top';
+  const counts = {};
+  for (const d of data.detections) {
+    const [x1, y1, x2, y2] = d.box;
+    const color = `hsl(${(d.class_id * 47 + 140) % 360} 75% 60%)`;
+    const text = `${d.label} ${Math.round(d.confidence * 100)}%`;
+    const top = Math.max(0, y1 - size * 1.4);
+    ctx.strokeStyle = ctx.fillStyle = color;
+    ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+    ctx.fillRect(x1, top, ctx.measureText(text).width + size * 0.6, size * 1.4);
+    ctx.fillStyle = '#111';
+    ctx.fillText(text, x1 + size * 0.3, top + size * 0.2);
+    counts[d.label] = (counts[d.label] || 0) + 1;
+  }
+  const rows = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  $('list').replaceChildren(...(rows.length ? rows : [['Nothing found', '']]).map(([name, n]) => {
+    const li = document.createElement('li');
+    const count = document.createElement('b');
+    count.textContent = n;
+    li.append(name, count);
+    return li;
+  }));
+}
+
+function stopCamera() {
+  job++;
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = null;
+  $('cam').textContent = 'Start webcam';
+}
+
+async function startCamera() {
+  stopCamera();
+  uploaded = null;
+  const id = job;
+  setStatus('Starting webcam...');
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
+    if (id !== job) { s.getTracks().forEach(t => t.stop()); return; }
+    stream = s;
+    video.srcObject = s;
+    await video.play();
+    $('cam').textContent = 'Stop webcam';
+    let last = performance.now();
+    while (id === job) {
+      const data = await detect(video, video.videoWidth, video.videoHeight, id);
+      const now = performance.now();
+      if (id === job) setStatus(`${(1000 / (now - last)).toFixed(1)} FPS, model ${data.ms} ms`);
+      last = now;
+    }
+  } catch (err) {
+    if (id !== job) return;
+    stopCamera();
+    setStatus(err.name === 'NotAllowedError' ? 'Webcam blocked. Allow camera access in the browser.' : err.message, true);
+  }
+}
+
+async function runUpload() {
+  const id = ++job;
+  setStatus('Detecting...');
+  try {
+    const data = await detect(uploaded, uploaded.naturalWidth, uploaded.naturalHeight, id);
+    if (id === job) setStatus(`Model ${data.ms} ms`);
+  } catch (err) {
+    if (id === job) setStatus(err.message, true);
+  }
+}
+
+$('cam').onclick = () => {
+  if (stream) { stopCamera(); setStatus('Webcam stopped'); } else startCamera();
+};
+$('file').onchange = async e => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  stopCamera();
+  const img = new Image();
+  img.src = URL.createObjectURL(file);
+  try { await img.decode(); } catch { return setStatus('That file is not a readable image', true); }
+  uploaded = img;
+  runUpload();
+};
+$('conf').oninput = () => { $('confText').textContent = $('conf').value + '%'; };
+$('conf').onchange = $('model').onchange = () => { if (uploaded) runUpload(); };
+</script>
+</body>
+</html>
